@@ -91,6 +91,10 @@ pub struct VsockPort {
     pub port: u32,
     pub host_path: PathBuf,
     pub listen: bool,
+    /// Optional host TCP port override. When set, the vsock bridge listens on
+    /// this TCP port instead of the vsock port number. Enables multiple VMs
+    /// to use distinct host ports for the same guest vsock port.
+    pub host_tcp_port: Option<u16>,
 }
 
 impl VmContext {

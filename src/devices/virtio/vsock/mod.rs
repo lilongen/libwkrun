@@ -74,9 +74,18 @@ impl VirtioVsock {
     /// When a guest connects to this port via AF_VSOCK, the connection
     /// is bridged to an accepted TCP client on this listener.
     pub fn listen(&mut self, port: u32) -> io::Result<()> {
-        let listener = TcpListener::bind(format!("127.0.0.1:{}", port))?;
+        self.listen_on(port, port as u16)
+    }
+
+    /// Register a TCP listener on `127.0.0.1:host_port` for the given vsock port.
+    ///
+    /// The guest connects to `vsock_port` via AF_VSOCK, and the bridge listens
+    /// on `host_port` on the host side. This allows multiple VMs to use
+    /// distinct host ports for the same guest vsock port number.
+    pub fn listen_on(&mut self, vsock_port: u32, host_port: u16) -> io::Result<()> {
+        let listener = TcpListener::bind(format!("127.0.0.1:{}", host_port))?;
         listener.set_nonblocking(true)?;
-        self.listeners.insert(port, listener);
+        self.listeners.insert(vsock_port, listener);
         Ok(())
     }
 
@@ -1040,6 +1049,49 @@ mod tests {
         let mut dev = VirtioVsock::new(3);
         dev.listen(0).unwrap(); // Port 0 = OS-assigned.
         assert_eq!(dev.listeners.len(), 1);
+    }
+
+    #[test]
+    fn test_listen_on_different_host_port() {
+        let mut dev = VirtioVsock::new(3);
+        // vsock port 2695, host TCP port 0 (OS-assigned)
+        dev.listen_on(2695, 0).unwrap();
+        assert_eq!(dev.listeners.len(), 1);
+        // Listener is keyed by vsock port, not host port
+        assert!(dev.listeners.contains_key(&2695));
+        // The actual TCP port may differ from the vsock port
+        let actual_port = dev
+            .listeners
+            .get(&2695)
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        assert_ne!(actual_port, 2695); // OS assigned a different port
+    }
+
+    #[test]
+    fn test_listen_on_two_vsock_ports_different_host_ports() {
+        let mut dev = VirtioVsock::new(3);
+        dev.listen_on(2695, 0).unwrap();
+        dev.listen_on(2696, 0).unwrap();
+        assert_eq!(dev.listeners.len(), 2);
+        // Each vsock port has its own listener
+        let port1 = dev
+            .listeners
+            .get(&2695)
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let port2 = dev
+            .listeners
+            .get(&2696)
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        assert_ne!(port1, port2);
     }
 
     #[test]

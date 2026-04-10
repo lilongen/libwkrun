@@ -184,7 +184,8 @@ impl DeviceManager {
             }
         } else {
             for vp in &ctx.vsock_ports {
-                let _ = vsock_backend.listen(vp.port);
+                let host_port = vp.host_tcp_port.unwrap_or(vp.port as u16);
+                let _ = vsock_backend.listen_on(vp.port, host_port);
             }
         }
         let virtio_vsock = VirtioMmioDevice::new(vsock_backend);
