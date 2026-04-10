@@ -1,0 +1,15 @@
+/target
+*.exe
+*.dll
+*.lib
+*.pdb
+*.obj
+
+# Binary assets (kernels, initramfs, disk images)
+*.ext4
+*.img
+*.qcow2
+*.cpio.gz
+vmlinuz-*
+initramfs-*
+rootfs.*
