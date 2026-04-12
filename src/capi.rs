@@ -194,6 +194,7 @@ pub unsafe extern "C" fn wkrun_add_vsock_port2(
             port,
             host_path: path,
             listen,
+            host_tcp_port: None,
         });
         Ok(())
     }))
